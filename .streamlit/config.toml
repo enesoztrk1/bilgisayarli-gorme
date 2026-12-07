@@ -1,0 +1,25 @@
+# Streamlit ayarları — internetsiz çalışma ve sunum görünümü
+
+[theme]
+base = "light"
+primaryColor = "#2a78d6"
+backgroundColor = "#fcfcfb"
+secondaryBackgroundColor = "#f1f0ec"
+textColor = "#0b0b0b"
+font = "sans serif"   # sistem fontu; harici font indirilmez
+
+[browser]
+gatherUsageStats = false   # kullanım istatistiği gönderme (internete veri gitmez)
+
+[server]
+headless = true            # e-posta sorusu çıkmasın; tarayıcıyı demo_launcher.py açar
+address = "localhost"      # yalnızca bu bilgisayardan erişilir; dış IP sorgusu da yapılmaz
+port = 8501                # doluysa demo_launcher.py bir sonraki boş portu seçer
+maxUploadSize = 50
+
+[client]
+showErrorDetails = "none"  # olası hatalarda traceback gösterme (uygulama zaten yakalıyor)
+toolbarMode = "minimal"
+
+[runner]
+magicEnabled = false

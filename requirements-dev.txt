@@ -1,0 +1,4 @@
+# Geliştirme / doğrulama araçları (test_all.bat kullanır; demo için gerekmez)
+# ruff: kod kalitesi · playwright: gerçek tarayıcı testi (sistemdeki Edge/Chrome'u kullanır, tarayıcı indirmez)
+ruff>=0.17,<0.18
+playwright>=1.60,<1.66

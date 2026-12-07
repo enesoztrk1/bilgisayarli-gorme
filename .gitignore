@@ -1,0 +1,12 @@
+# Sanal ortam ve önbellekler (her bilgisayarda setup.bat yeniden oluşturur)
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# İnternetsiz kurulum paketleri (~400 MB) — depoya değil, USB/zip ile taşınır
+wheels/
+
+# Test çalıştırma çıktısı (test_all.bat her seferinde yeniden üretir)
+results/pytest.xml
