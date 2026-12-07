@@ -1,12 +1,57 @@
 # Streamlit ayarları — internetsiz çalışma ve sunum görünümü
+# Tema renkleri ui/theme.py içindeki tasarım belirteçlerinin kopyasıdır (tests/test_ui.py denetler).
 
 [theme]
 base = "light"
-primaryColor = "#2a78d6"
-backgroundColor = "#fcfcfb"
-secondaryBackgroundColor = "#f1f0ec"
-textColor = "#0b0b0b"
-font = "sans serif"   # sistem fontu; harici font indirilmez
+primaryColor = "#16181d"               # text: arayüz kromu renksiz; renk yalnızca veriyi taşır
+backgroundColor = "#f7f7f5"            # bg
+secondaryBackgroundColor = "#f1f0ec"   # subtle
+textColor = "#16181d"                  # text
+borderColor = "#dddcd6"                # border
+linkColor = "#16181d"
+codeTextColor = "#16181d"
+codeBackgroundColor = "#f1f0ec"
+font = "IBM Plex Sans, sans-serif"     # gömülü font (static/fonts, SIL OFL 1.1); internetten indirilmez
+headingFont = "IBM Plex Sans, sans-serif"
+codeFont = "IBM Plex Mono, monospace"
+baseFontSize = 16
+baseRadius = "4px"
+buttonRadius = "4px"
+showWidgetBorder = true
+
+[[theme.fontFaces]]
+family = "IBM Plex Sans"
+url = "app/static/fonts/IBMPlexSans-Regular.woff2"
+weight = 400
+
+[[theme.fontFaces]]
+family = "IBM Plex Sans"
+url = "app/static/fonts/IBMPlexSans-Medium.woff2"
+weight = 500
+
+[[theme.fontFaces]]
+family = "IBM Plex Sans"
+url = "app/static/fonts/IBMPlexSans-SemiBold.woff2"
+weight = 600
+
+[[theme.fontFaces]]
+family = "IBM Plex Sans"
+url = "app/static/fonts/IBMPlexSans-SemiBold.woff2"
+weight = 700
+
+[[theme.fontFaces]]
+family = "IBM Plex Mono"
+url = "app/static/fonts/IBMPlexMono-Regular.woff2"
+weight = 400
+
+[[theme.fontFaces]]
+family = "IBM Plex Mono"
+url = "app/static/fonts/IBMPlexMono-Medium.woff2"
+weight = 500
+
+[theme.sidebar]
+backgroundColor = "#efeee9"            # sidebar
+secondaryBackgroundColor = "#e6e5df"
 
 [browser]
 gatherUsageStats = false   # kullanım istatistiği gönderme (internete veri gitmez)
@@ -16,6 +61,7 @@ headless = true            # e-posta sorusu çıkmasın; tarayıcıyı demo_laun
 address = "localhost"      # yalnızca bu bilgisayardan erişilir; dış IP sorgusu da yapılmaz
 port = 8501                # doluysa demo_launcher.py bir sonraki boş portu seçer
 maxUploadSize = 50
+enableStaticServing = true # static/ klasöründeki gömülü fontlar ve ikon buradan sunulur
 
 [client]
 showErrorDetails = "none"  # olası hatalarda traceback gösterme (uygulama zaten yakalıyor)

@@ -6,9 +6,15 @@
 |---|---|---|
 | **Çıktı 1** | OpenCV implementasyonu: `cv2.matchTemplate` + `cv2.minMaxLoc`, 6 yöntem | `src/opencv_matcher.py`, `scripts/run_opencv_demo.py` → `results/opencv/` |
 | **Çıktı 2** | OpenCV'nin yönteminin **sıfırdan** implementasyonu: naif, doğrudan toplam ve **kendi FFT'miz** + OpenCV ile karşılaştırma | `src/our_matcher.py`, `src/postprocess.py`, `scripts/run_comparison.py` → `results/comparison/` |
-| **Canlı demo** | Yan yana karşılaştırma, çoklu eşleşme, hız, dayanıklılık, algoritma anlatımı | `app.py` (Streamlit, internetsiz) |
+| **Canlı demo** | Yan yana karşılaştırma, çoklu eşleşme, hız, dayanıklılık, algoritma anlatımı | `app.py` (Streamlit, internetsiz) + `ui/` (tema ve bileşenler) |
 
 ![Canlı karşılaştırma](docs/img/1920x1080_1_canli.png)
+
+| Altı yöntem ve hız | Sunum modu (1280×720) |
+|---|---|
+| ![Altı yöntem](docs/img/1920x1080_3_alti_yontem.png) | ![Sunum modu](docs/img/1280x720_7_sunum_modu.png) |
+
+Arayüzün tasarım kararları (renk, tipografi, boşluk, bileşenler): [`docs/TASARIM.md`](docs/TASARIM.md). Yeniden tasarımdan önceki ekran görüntüleri `docs/img/oncesi/` altında.
 
 ---
 
@@ -50,8 +56,10 @@ BilgisayarliGormeProje/
 │   ├── import_real_photos.py  # gerçek fotoğrafların nereden kesildiği (bir kez çalıştı)
 │   └── demo_launcher.py       # boş port + tarayıcı açma (run_demo.bat kullanır)
 ├── data/samples/              # 4 sentetik + 4 gerçek fotoğraf, templates/, LISANSLAR.md
-├── tests/                     # birim, kütüphane sınırı, internetsiz, script, AppTest, E2E
-├── docs/                      # SUNUM_NOTLARI.md, DEMO_SENARYOSU.md, img/
+├── ui/                        # demonun görünüm katmanı: theme.py (belirteçler, CSS), components.py, icons.py
+├── static/                    # gömülü fontlar (IBM Plex, OFL) ve ikonlar (Lucide, ISC) — internetsiz
+├── tests/                     # birim, kütüphane sınırı, internetsiz, script, AppTest, arayüz, E2E
+├── docs/                      # SUNUM_NOTLARI.md, DEMO_SENARYOSU.md, TASARIM.md, img/
 ├── sunum_materyali/           # slaytlara konacak grafikler, tablolar, formüller, SLAYT_ICERIKLERI.md
 ├── wheels/                    # internetsiz kurulum paketleri (Python 3.10–3.13, Windows)
 └── setup.bat · run_demo.bat · test_all.bat · requirements*.txt · pyproject.toml
@@ -170,7 +178,7 @@ Tüm tablolar ve ham veriler: `results/comparison/` (CSV + `ozet.json`). Slayt i
 
 ## Testler
 
-`test_all.bat` (son çalıştırma: <!-- AUTO:test_sayisi -->421 test: 421 geçti<!-- /AUTO -->):
+`test_all.bat` (son çalıştırma: <!-- AUTO:test_sayisi -->465 test: 465 geçti<!-- /AUTO -->):
 - **Birim:** 6 yöntem × gri/renkli × 3 sürüm × farklı boyutlar, OpenCV ile tolerans ve konum eşitliği. Kenar durumları: 1×1 template, template = görüntü, düz görüntü, template > görüntü, boş dizi, alpha kanallı PNG, 16-bit PNG, gri template + renkli görüntü, bozuk dosya. Kendi FFT'mizin `np.fft` ile karşılaştırılması (`np.fft` yalnızca test dosyasında, doğruluğu kanıtlamak için kullanılıyor).
 - **Kütüphane sınırı:** AST taraması.
 - **İnternetsiz çalışma:** kod ve ayarlarda dış adres yok. Tarayıcı testinde localhost dışına tek bir istek bile gitmiyor.

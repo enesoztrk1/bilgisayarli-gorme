@@ -15,7 +15,7 @@ import pytest
 from scripts.demo_launcher import find_free_port
 
 ROOT = Path(__file__).resolve().parents[1]
-SCANNED_DIRS = ("src", "scripts", ".streamlit")
+SCANNED_DIRS = ("src", "scripts", "ui", ".streamlit")
 SCANNED_FILES = ("app.py", "setup.bat", "run_demo.bat", "test_all.bat", "requirements.txt", "requirements-dev.txt")
 URL_PATTERN = re.compile(r"(?:https?|wss?)://(?!localhost[:/]|127\.0\.0\.1[:/])[^\s\"'<>)]+", re.I)
 
@@ -36,16 +36,24 @@ def test_no_external_urls(path: Path) -> None:
 
 def test_streamlit_config_is_offline_friendly() -> None:
     # tomllib Python 3.11+'da var; 3.10 desteği için satırları basitçe okuyoruz.
-    settings = {}
+    settings: dict[str, str] = {}
+    font_urls: list[str] = []
     for line in (ROOT / ".streamlit" / "config.toml").read_text(encoding="utf-8").splitlines():
-        line = line.split("#", 1)[0].strip()
-        if "=" in line:
-            key, value = (part.strip() for part in line.split("=", 1))
-            settings[key] = value.strip('"')
+        match = re.match(r'\s*(\w+)\s*=\s*("([^"]*)"|[^\s#]+)', line)
+        if match:
+            key, value = match.group(1), match.group(3) if match.group(3) is not None else match.group(2)
+            settings[key] = value
+            if key == "url":
+                font_urls.append(value)
     assert settings["gatherUsageStats"] == "false"  # kullanım istatistiği kapalı
     assert settings["headless"] == "true"  # e-posta sorusu çıkmaz
     assert settings["address"] == "localhost"  # dış IP sorgusu yapılmaz
-    assert settings["font"] == "sans serif"  # harici font yok
+    assert settings["enableStaticServing"] == "true"  # gömülü fontlar yerelden sunulur
+    # Fontlar yalnızca projeye gömülü dosyalardan gelir (harici font yok)
+    assert font_urls, "config.toml'da gömülü font tanımı yok"
+    for url in font_urls:
+        assert url.startswith("app/static/"), url
+        assert (ROOT / url.removeprefix("app/")).is_file(), f"Font dosyası yok: {url}"
 
 
 @pytest.mark.parametrize("name", ["setup.bat", "run_demo.bat", "test_all.bat"])

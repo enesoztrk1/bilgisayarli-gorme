@@ -16,3 +16,15 @@ Hepsi [scikit-image](https://scikit-image.org) paketiyle (sürüm 0.26.0) dağı
 | `8_gercek_cakil.png` | `gravel` | CC0Textures (Gravel04) | Creative Commons CC0 | Dokulu sahne |
 
 scikit-image'ın kendisi BSD-3-Clause lisanslıdır.
+
+## Arayüz fontları ve ikonları
+
+Web demosunun arayüzü (`app.py`, `ui/`) internetten hiçbir şey indirmez; kullandığı font ve ikonlar projeye gömülüdür (`static/`).
+
+| Dosyalar | Kaynak | Lisans | Lisans dosyası |
+|---|---|---|---|
+| `static/fonts/IBMPlexSans-{Regular,Medium,SemiBold}.woff2` | IBM Plex Sans 2.0.0 (npm: `@ibm/plex-sans`), IBM Corp. | SIL Open Font License 1.1 | `static/fonts/OFL-IBM-Plex.txt` |
+| `static/fonts/IBMPlexMono-{Regular,Medium}.woff2` | IBM Plex Mono 2.5.0 (npm: `@ibm/plex-mono`), IBM Corp. | SIL Open Font License 1.1 | `static/fonts/OFL-IBM-Plex.txt` |
+| `static/icons/*.svg`, `ui/icons.py` | Lucide 1.88.0 (npm: `lucide-static`), Lucide Contributors | ISC | `static/icons/LICENSE-Lucide.txt` |
+
+Fontlar değiştirilmeden kopyalandı. Lucide ikonlarından yalnızca kullanılan altısının (info, triangle-alert, circle-alert, circle-check, circle-x, image) çizim verisi `ui/icons.py` içine alındı. `static/favicon.png` bu projede çizildi.

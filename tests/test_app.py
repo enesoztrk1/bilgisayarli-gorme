@@ -2,11 +2,17 @@
 
 Her senaryoda: istisna (traceback) yok, beklenmeyen hata mesajı yok. Hatalı girdilerde
 ise kullanıcı dostu Türkçe hata mesajı görünmeli.
+
+Arayüz kendi HTML bileşenlerini kullanır (ui/components.py): ölçümler `data-metric`/`data-value`,
+notlar `data-tone`, tablolar `data-table`/`data-col` öznitelikleriyle okunur.
 """
 
 from __future__ import annotations
 
+import re
 import time
+from html import unescape
+from html.parser import HTMLParser
 from pathlib import Path
 
 import cv2
@@ -27,11 +33,30 @@ def new_app() -> AppTest:
     return at
 
 
+def markdowns(at: AppTest, sidebar: bool = False) -> list[str]:
+    return [m.value for m in (at.sidebar.markdown if sidebar else at.markdown)]
+
+
+def notes(at: AppTest, tone: str) -> list[str]:
+    """Belirtilen tondaki not bileşenlerinin düz metni (info | warn | error)."""
+    pattern = re.compile(rf"<div class='tm-note tm-note--{tone}'[^>]*>(.*)</div>", re.S)
+    found = []
+    for value in markdowns(at):
+        match = pattern.search(value)
+        if match:
+            found.append(unescape(re.sub(r"<[^>]+>", " ", match.group(1))))
+    return found
+
+
+def error_messages(at: AppTest) -> list[str]:
+    return [e.value for e in at.error] + notes(at, "error")
+
+
 def assert_clean(at: AppTest, allow_errors: bool = False) -> None:
     exceptions = [str(e.value)[:300] for e in at.exception]
     assert not exceptions, f"İstisna oluştu: {exceptions}"
     if not allow_errors:
-        errors = [e.value for e in at.error]
+        errors = error_messages(at)
         assert not errors, f"Hata mesajı: {errors}"
 
 
@@ -45,8 +70,48 @@ def select_sample(at: AppTest, name: str) -> None:
     at.run()
 
 
+METRIC = re.compile(r"data-metric='([^']*)' data-value='([^']*)'")
+
+
 def metric_values(at: AppTest, label: str) -> list[str]:
-    return [m.value for m in at.metric if m.label == label]
+    """Ölçüm kartlarının değerleri (sayfadaki sırayla)."""
+    values = []
+    for value in markdowns(at):
+        values += [unescape(v) for k, v in METRIC.findall(value) if unescape(k) == label]
+    return values
+
+
+class _TableParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.rows: list[dict[str, str]] = []
+        self._col: str | None = None
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "tr":
+            self.rows.append({})
+        elif tag == "td" and "data-col" in attrs:
+            self._col = attrs["data-col"]
+            self.rows[-1][self._col] = ""
+
+    def handle_endtag(self, tag):
+        if tag == "td":
+            self._col = None
+
+    def handle_data(self, data):
+        if self._col is not None:
+            self.rows[-1][self._col] += data.strip()
+
+
+def table_rows(at: AppTest, table_id: str) -> list[dict[str, str]]:
+    """`data-table` kimliğiyle basılmış HTML tablonun satırları (sütun → hücre metni)."""
+    for value in markdowns(at):
+        if f"data-table='{table_id}'" in value:
+            parser = _TableParser()
+            parser.feed(value)
+            return [row for row in parser.rows if row]
+    raise AssertionError(f"'{table_id}' tablosu bulunamadı")
 
 
 def png_bytes(image: np.ndarray) -> bytes:
@@ -96,7 +161,7 @@ def test_naive_on_small_scene_runs_without_warning() -> None:
     at.radio(key="live_variant").set_value("naive")
     at.run()
     assert_clean(at)
-    assert not at.warning
+    assert not at.warning and not notes(at, "warn")
     locations = metric_values(at, "Konum (x, y)")
     assert locations[0] == locations[1]
 
@@ -108,12 +173,12 @@ def test_naive_on_large_image_warns_and_shrinks() -> None:
     at.radio(key="live_variant").set_value("naive")
     at.run()
     assert_clean(at)
-    assert any("Naif sürüm bu boyutta" in w.value for w in at.warning)
-    assert any("küçültülmüş" in i.value for i in at.info)
+    assert any("Naif sürüm bu boyutta" in w for w in notes(at, "warn"))
+    assert any("küçültülmüş" in i for i in notes(at, "info"))
     at.toggle(key="live_shrink").set_value(False)
     at.run()
     assert_clean(at)
-    assert any("çalıştırılmadı" in i.value for i in at.info)
+    assert any("çalıştırılmadı" in i for i in notes(at, "info"))
 
 
 @pytest.mark.parametrize("threshold", [0.3, 0.5, 0.8, 1.0])
@@ -132,14 +197,17 @@ def test_methods_tab_and_speed_section(app: AppTest) -> None:
     app.button(key="run_methods").click()
     app.run()
     assert_clean(app)
-    table = next(df.value for df in app.dataframe if "Yöntem" in df.value.columns)
+    table = table_rows(app, "methods")
     assert len(table) == 6
-    assert set(table["Konum aynı"]) == {"✓"}
+    assert [row["Yöntem"] for row in table] == list(METHODS)
+    assert {row["Konum aynı"] for row in table} == {"aynı"}
+    assert all(row["OpenCV konum"] == row["Bizim konum"] for row in table)
     app.button(key="run_speed").click()
     app.run()
     assert_clean(app)
-    speed = next(df.value for df in app.dataframe if "İmplementasyon" in df.value.columns)
+    speed = table_rows(app, "speed")
     assert len(speed) == 4
+    assert speed[0]["İmplementasyon"] == "OpenCV" and speed[0]["Süre"].endswith(("ms", "s"))
 
 
 @pytest.mark.parametrize(
@@ -159,7 +227,7 @@ def test_robustness_extremes(values: dict) -> None:
     next(b for b in at.button if "Uygula" in str(b.label)).click()
     at.run()
     assert_clean(at)
-    summary = [m.value for m in at.markdown if "Başarılı yöntem sayısı" in m.value]
+    summary = [m for m in markdowns(at) if "Başarılı yöntem sayısı" in m]
     assert summary
     if values["Ölçek"] == 1.0 and values["Dönme (°)"] == 0:
         assert "6 / 6" in summary[0]
@@ -203,7 +271,7 @@ def test_corrupt_upload_shows_turkish_error() -> None:
     at = new_app()
     upload_image(at, b"bu bir resim degil", "bozuk.png")
     assert_clean(at, allow_errors=True)
-    assert any("okunamadı" in e.value for e in at.error)
+    assert any("okunamadı" in e for e in error_messages(at))
 
 
 def test_huge_upload_is_resized() -> None:
@@ -214,7 +282,7 @@ def test_huge_upload_is_resized() -> None:
     sidebar_radio(at, "Template kaynağı").set_value("Görüntüden bölge seç")
     at.run()
     assert_clean(at)
-    assert any("ölçeklendi" in c.value for c in at.sidebar.caption)
+    assert any("ölçeklendi" in m for m in markdowns(at, sidebar=True))
 
 
 def test_template_larger_than_image_shows_turkish_error() -> None:
@@ -225,7 +293,7 @@ def test_template_larger_than_image_shows_turkish_error() -> None:
     at.sidebar.file_uploader[1].set_value(("sablon.png", png_bytes(np.full((80, 90, 3), 50, np.uint8)), "image/png"))
     at.run()
     assert_clean(at, allow_errors=True)
-    assert any("büyük olamaz" in e.value for e in at.error)
+    assert any("büyük olamaz" in e for e in error_messages(at))
 
 
 def test_alpha_and_16bit_uploads() -> None:
@@ -241,6 +309,46 @@ def test_alpha_and_16bit_uploads() -> None:
         assert_clean(at)
         locations = metric_values(at, "Konum (x, y)")
         assert locations[0] == locations[1]
+
+
+def test_uploaded_file_name_is_escaped() -> None:
+    """Dosya adı arayüze HTML olarak basılırken kaçırılmalı (unsafe_allow_html güvenliği)."""
+    rng = np.random.default_rng(2)
+    image = cv2.GaussianBlur(rng.integers(0, 256, (120, 160, 3), dtype=np.uint8), (5, 5), 0)
+    at = new_app()
+    upload_image(at, png_bytes(image), "<img src=x onerror=alert(1)>.png")
+    assert_clean(at)
+    sidebar = " ".join(markdowns(at, sidebar=True))
+    assert "<img src=x" not in sidebar
+    assert "&lt;img src=x onerror=alert(1)&gt;.png" in sidebar
+
+
+def page_css(at: AppTest) -> str:
+    return next(m for m in markdowns(at) if m.startswith("<style>"))
+
+
+def test_presentation_mode() -> None:
+    """Sunum modu: taban yazı büyür, yardımcı metinler gizlenir; skor haritaları 2 sütuna iner."""
+    hide_help = ".stApp .tm-help, .stApp .tm-optional"
+    at = new_app()
+    css = page_css(at)
+    assert "html { font-size: 16px; }" in css and hide_help not in css
+    at.toggle(key="presentation_mode").set_value(True)
+    at.run()
+    assert_clean(at)
+    css = page_css(at)
+    assert "html { font-size: 19px; }" in css and hide_help in css
+    at.button(key="run_methods").click()
+    at.run()
+    assert_clean(at)
+    assert len(table_rows(at, "methods")) == 6
+    locations = metric_values(at, "Konum (x, y)")
+    assert len(locations) == 2 and locations[0] == locations[1]
+
+
+def test_no_emoji_or_check_marks_in_interface(app: AppTest) -> None:
+    text = " ".join(markdowns(app) + markdowns(app, sidebar=True))
+    assert not re.search("[\u2713\u2717\u2714\u2716\U0001f300-\U0001faff\u2600-\u27bf]", text)
 
 
 # ---------------------------------------------------------------------------

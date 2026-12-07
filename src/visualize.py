@@ -78,8 +78,11 @@ def score_heatmap(score_map: np.ndarray, method: str, best: Match | None = None)
     """
     heat = cv2.applyColorMap(scale_to_uint8(similarity_map(score_map, method)), cv2.COLORMAP_VIRIDIS)
     if best is not None:
-        radius = max(4, round(max(heat.shape[:2]) / 60))
-        cv2.circle(heat, (best.x, best.y), radius, (0, 0, 255), max(1, radius // 3), cv2.LINE_AA)
+        # En iyi konum: koyu dış halka + beyaz iç halka → viridis'in hem koyu hem sarı ucunda görünür.
+        radius = max(5, round(max(heat.shape[:2]) / 55))
+        width = max(1, radius // 3)
+        cv2.circle(heat, (best.x, best.y), radius, (29, 24, 22), width + 2, cv2.LINE_AA)
+        cv2.circle(heat, (best.x, best.y), radius, (255, 255, 255), width, cv2.LINE_AA)
     return heat
 
 

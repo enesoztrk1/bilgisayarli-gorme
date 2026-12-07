@@ -13,7 +13,7 @@ Canlı demonun adım adım akışı: `docs/DEMO_SENARYOSU.md`.
 
 ## Bölüm 1: Template matching teorisi ve 6 yöntem
 
-**Gösterilecek:** Web demo, *Algoritma Nasıl Çalışır* sekmesi
+**Gösterilecek:** Web demo, *Algoritma* sekmesi
 
 ### Ana noktalar
 - **Problem:** Büyük bir görüntüde (I, W×H) küçük bir parçanın (template T, w×h) nerede olduğunu bulmak.
@@ -65,7 +65,7 @@ Canlı demonun adım adım akışı: `docs/DEMO_SENARYOSU.md`.
 
 ## Bölüm 3: Kendi implementasyonumuz: naif, doğrudan toplam, FFT (Çıktı 2)
 
-**Gösterilecek:** `src/our_matcher.py`, `src/postprocess.py`, *Algoritma* sekmesi, *6 Yöntem* sekmesinin hız bölümü
+**Gösterilecek:** `src/our_matcher.py`, `src/postprocess.py`, *Algoritma* sekmesi, *Altı yöntem* sekmesinin hız bölümü
 
 ### Ana noktalar
 - **Üç sürüm, tek arayüz:** `match_template(image, template, method, variant)`.
@@ -90,7 +90,7 @@ Canlı demonun adım adım akışı: `docs/DEMO_SENARYOSU.md`.
 
 ## Bölüm 4: Karşılaştırma sonuçları ve sınırlamalar
 
-**Gösterilecek:** `scripts/run_comparison.py` çıktısı, `sunum_materyali/grafikler/`, demonun *6 Yöntem* ve *Dayanıklılık* sekmeleri
+**Gösterilecek:** `scripts/run_comparison.py` çıktısı, `sunum_materyali/grafikler/`, demonun *Altı yöntem* ve *Dayanıklılık* sekmeleri
 
 ### Ana noktalar (sayılar otomatik)
 - **Doğruluk:** <!-- AUTO:karsilastirma_sayisi -->96<!-- /AUTO --> karşılaştırmada (<!-- AUTO:sahne_sayisi -->8<!-- /AUTO --> sahne × gri/renkli × 6 yöntem) en iyi konum OpenCV ile aynı: doğrudan toplam <!-- AUTO:konum_dogrudan -->96/96<!-- /AUTO -->, FFT <!-- AUTO:konum_fft -->96/96<!-- /AUTO -->. En kötü göreli hata <!-- AUTO:en_kotu_goreli -->2.3e-05<!-- /AUTO -->.
@@ -194,7 +194,7 @@ Sıra: önce OpenCV (2 satır), sonra bizim implementasyonumuz. Naiften başlan�
 ## Kişi kartları
 
 ### 1. üye: Teori ve 6 yöntem
-- **Dosyalar:** demo *Algoritma Nasıl Çalışır* sekmesi, `sunum_materyali/formuller/`, `src/utils.py` (yöntem listesi, `is_min_method`)
+- **Dosyalar:** demo *Algoritma* sekmesi, `sunum_materyali/formuller/`, `src/utils.py` (yöntem listesi, `is_min_method`)
 - **1 dakikalık metin:** "Template matching, küçük bir parçayı büyük bir görüntüde arar. Template'i piksel piksel kaydırıyoruz ve her konumda bir skor hesaplıyoruz. Sonuçta (H − h + 1) × (W − w + 1) boyutunda bir skor haritası çıkıyor. OpenCV'de 6 yöntem var, üç aileye ayrılıyorlar. Kare farklar (SQDIFF) bir fark ölçüsü, o yüzden en iyi eşleşme minimum. Korelasyon (CCORR) ve korelasyon katsayısı (CCOEFF) benzerlik ölçüsü, onlarda en iyi eşleşme maksimum. Normalize sürümler skoru parlaklık ve kontrasttan bağımsız yapıyor. CCOEFF_NORMED aslında Pearson korelasyon katsayısı, −1 ile 1 arasında. Demoda bu kaydırıcıyla pencereyi gezdirip skor haritasının nasıl dolduğunu görüyoruz."
 - **En zor 5 soru:**
   1. *CCOEFF_NORMED neden Pearson korelasyonu?* T′ ve I′ ortalaması çıkarılmış vektörler. ΣT′I′ / √(ΣT′²·ΣI′²) iki vektör arasındaki açının kosinüsü, bu da tam olarak Pearson'ın r formülü.

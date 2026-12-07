@@ -6,6 +6,8 @@ template bölgesi seçme dahil) ve şunlar doğrulanır:
   * tarayıcı konsolunda hata yok,
   * localhost dışına HİÇBİR ağ isteği gitmiyor (CDN, font, analitik yok),
   * sayfada yatay taşma yok (projektörde okunabilirlik),
+  * Streamlit'in araç çubuğu / Deploy butonu görünmüyor, gömülü fontlar yüklü,
+    arayüzde emoji ve ✓/✗ işareti yok, sunum modu çalışıyor,
   * her sekmenin ekran görüntüsü docs/img/ altına kaydediliyor
     (1280x720 ve 1920x1080 çözünürlükte).
 Playwright veya uygun tarayıcı yoksa test atlanır (sebebiyle birlikte).
@@ -14,6 +16,7 @@ Playwright veya uygun tarayıcı yoksa test atlanır (sebebiyle birlikte).
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 import time
@@ -97,6 +100,20 @@ def no_horizontal_overflow(page) -> bool:
     return page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1")
 
 
+EMOJI = re.compile("[\u2713\u2717\u2714\u2716\U0001f300-\U0001faff\u2600-\u27bf]")
+
+
+def assert_designed_chrome(page) -> None:
+    """Varsayılan Streamlit izleri gizli, gömülü fontlar yüklü, metinde emoji yok."""
+    for testid in ("stToolbar", "stAppDeployButton", "stMainMenu", "stStatusWidget", "stDecoration"):
+        locator = page.locator(f'[data-testid="{testid}"]')
+        assert locator.count() == 0 or not locator.first.is_visible(), f"{testid} görünür"
+    assert page.evaluate("() => document.fonts.check('16px \"IBM Plex Sans\"')"), "IBM Plex Sans yüklenmedi"
+    assert page.evaluate("() => document.fonts.check('16px \"IBM Plex Mono\"')"), "IBM Plex Mono yüklenmedi"
+    text = page.locator('[data-testid="stApp"]').inner_text()
+    assert not EMOJI.search(text), f"Arayüzde emoji/işaret var: {EMOJI.findall(text)[:5]}"
+
+
 @pytest.mark.parametrize("resolution", list(VIEWPORTS))
 def test_browser_end_to_end(server_url: str, browser, resolution: str) -> None:
     width, height = VIEWPORTS[resolution]
@@ -117,6 +134,7 @@ def test_browser_end_to_end(server_url: str, browser, resolution: str) -> None:
     wait_idle(page, 2)
     assert page.get_by_text("En iyi konumlar aynı").count() == 1
     assert no_horizontal_overflow(page)
+    assert_designed_chrome(page)
     shot("1_canli")
 
     tabs = page.get_by_role("tab")
@@ -125,9 +143,11 @@ def test_browser_end_to_end(server_url: str, browser, resolution: str) -> None:
     wait_idle(page)
     page.get_by_role("button", name="6 yöntemi çalıştır").click()
     wait_idle(page, 1.5)
-    page.get_by_role("button", name="4 implementasyonun süresini ölç").click()
+    page.get_by_role("button", name="Süreleri ölç").click()
     wait_idle(page, 1.5)
     assert page.get_by_text("Bizim — kendi FFT'miz").count() >= 1
+    assert page.locator("[data-table='methods'] tbody tr").count() == 6
+    assert no_horizontal_overflow(page)
     shot("3_alti_yontem")
 
     # Sekme 4: dayanıklılık
@@ -163,7 +183,8 @@ def test_browser_end_to_end(server_url: str, browser, resolution: str) -> None:
     frame = page.frame_locator("iframe").first
     canvas = frame.locator("canvas").last
     canvas.wait_for(timeout=30_000)
-    before = page.get_by_text("konum (").first.inner_text()
+    region_position = page.locator('[data-testid="stExpander"] dd[data-key="Konum"]').first
+    before = region_position.inner_text()
     box = canvas.bounding_box()
     cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
     page.mouse.move(cx, cy)
@@ -171,10 +192,20 @@ def test_browser_end_to_end(server_url: str, browser, resolution: str) -> None:
     page.mouse.move(cx + box["width"] * 0.15, cy + box["height"] * 0.1, steps=12)
     page.mouse.up()
     wait_idle(page, 2.5)
-    after = page.get_by_text("konum (").first.inner_text()
+    after = region_position.inner_text()
     assert before != after, "Fareyle seçilen bölge template'i değiştirmedi"
     assert page.get_by_text("En iyi konumlar aynı").count() == 1
     shot("6_bolge_secimi")
+
+    # Sunum modu: taban yazı boyutu büyür, taşma olmaz
+    page.locator('[data-testid="stSidebar"] label').filter(has_text="Sunum modu").first.click()
+    wait_idle(page, 1.5)
+    assert page.evaluate("() => getComputedStyle(document.documentElement).fontSize") == "19px"
+    assert no_horizontal_overflow(page)
+    assert page.get_by_text("En iyi konumlar aynı").count() == 1
+    page.locator('[data-testid="stMain"]').evaluate("element => element.scrollTo(0, 0)")
+    time.sleep(0.5)
+    shot("7_sunum_modu")
 
     context.close()
     assert not console_errors, f"Tarayıcı konsol hataları: {console_errors[:5]}"
