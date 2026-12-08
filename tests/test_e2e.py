@@ -210,3 +210,139 @@ def test_browser_end_to_end(server_url: str, browser, resolution: str) -> None:
     context.close()
     assert not console_errors, f"Tarayıcı konsol hataları: {console_errors[:5]}"
     assert not external_requests, f"Dış ağ istekleri: {external_requests[:5]}"
+
+
+# ---------------------------------------------------------------------------
+# Manuel testte bulunan sorunların regresyon testleri
+# ---------------------------------------------------------------------------
+
+FITS_JS = """() => {
+  const wrap = document.querySelector("[data-table='methods']")?.closest('.tm-table-wrap');
+  const formulas = [...document.querySelectorAll('.katex-display')].filter(e => e.offsetParent).map(e => {
+    const box = e.closest('[data-testid=stElementContainer]').getBoundingClientRect();
+    let right = 0;
+    for (const base of e.querySelectorAll('.katex-html .base')) {
+      right = Math.max(right, base.getBoundingClientRect().right);
+    }
+    return right - box.right;
+  });
+  return {table: wrap ? wrap.scrollWidth - wrap.clientWidth : null, formula: Math.max(-1e9, ...formulas)};
+}"""
+
+
+def open_app(browser, server_url: str, width: int, height: int):
+    context = browser.new_context(viewport={"width": width, "height": height})
+    page = context.new_page()
+    page.goto(server_url)
+    page.wait_for_selector('[data-testid="stTabs"]', timeout=90_000)
+    wait_idle(page, 1.5)
+    return context, page
+
+
+def toggle_presentation(page) -> None:
+    page.locator('[data-testid="stSidebar"] label').filter(has_text="Sunum modu").first.click()
+    wait_idle(page, 1.5)
+
+
+@pytest.mark.parametrize("presentation", [False, True], ids=["normal", "sunum"])
+@pytest.mark.parametrize("size", [(1200, 700), (1229, 539), (1280, 720)], ids=lambda s: f"{s[0]}x{s[1]}")
+def test_table_and_formulas_fit_without_clipping(server_url: str, browser, size, presentation: bool) -> None:
+    """Sorun 1 ve 2: altı yöntem tablosu ve formüller 1200 px'e kadar kesilmeden sığmalı (kaydırma da yok)."""
+    width, height = size
+    context, page = open_app(browser, server_url, width, height)
+    if presentation:
+        toggle_presentation(page)
+    tabs = page.get_by_role("tab")
+    tabs.nth(2).click()
+    wait_idle(page)
+    page.get_by_role("button", name="6 yöntemi çalıştır").click()
+    page.locator("[data-table='methods']").wait_for(timeout=60_000)
+    wait_idle(page, 1)
+    fits = page.evaluate(FITS_JS)
+    assert fits["table"] is not None and fits["table"] <= 0, f"tablo {fits['table']} px taşıyor"
+    assert page.locator("[data-table='methods'] th").filter(has_text="FFT").last.is_visible()
+    assert no_horizontal_overflow(page)
+    if size == (1229, 539) and not presentation:
+        page.screenshot(path=str(IMG_DIR / "1229x539_3_alti_yontem.png"))
+    tabs.nth(4).click()
+    wait_idle(page)
+    fits = page.evaluate(FITS_JS)
+    assert fits["formula"] <= 0, f"formül {fits['formula']:.0f} px taşıyor"
+    assert no_horizontal_overflow(page)
+    if size == (1229, 539) and not presentation:
+        page.screenshot(path=str(IMG_DIR / "1229x539_5_algoritma.png"))
+    context.close()
+
+
+def test_active_tab_is_kept_when_template_source_changes(server_url: str, browser) -> None:
+    """Sorun 4: kenar çubuğunda template kaynağı değişince kullanıcı bulunduğu sekmede kalmalı."""
+    context, page = open_app(browser, server_url, 1280, 720)
+    tabs = page.get_by_role("tab")
+    sidebar = page.locator('[data-testid="stSidebar"]')
+    for index in (2, 3):
+        tabs.nth(index).click()
+        wait_idle(page)
+        for source in ("Görüntüden bölge seç", "Template dosyası yükle", "Hazır template"):
+            sidebar.locator("label").filter(has_text=source).first.click()
+            wait_idle(page, 1.5)
+            assert tabs.nth(index).get_attribute("aria-selected") == "true", f"{source}: sekme {index} kaybedildi"
+        toggle_presentation(page)
+        assert tabs.nth(index).get_attribute("aria-selected") == "true", "sunum modu sekmeyi değiştirdi"
+        toggle_presentation(page)
+    context.close()
+
+
+def test_crop_box_is_kept_when_presentation_mode_toggles(server_url: str, browser) -> None:
+    """Sorun 5: sunum modu açılıp kapanınca kırpma kutusu son seçilen yerde kalmalı (görüntü = durum)."""
+    import cv2  # noqa: PLC0415 — yalnızca bu testte gerekli
+    import numpy as np  # noqa: PLC0415
+
+    from src.visualize import OURS_COLOR as OURS_BGR  # noqa: PLC0415 — kutu rengi (BGR)
+
+    def canvas_pixels(canvas) -> np.ndarray:
+        return cv2.imdecode(np.frombuffer(canvas.screenshot(), np.uint8), cv2.IMREAD_COLOR).astype(np.int16)
+
+    def box_edges(img: np.ndarray) -> tuple[list[int], list[int]]:
+        """Turuncu seçim kutusunun kenar satırları ve sütunları (kutu rengindeki uzun düz çizgiler)."""
+        mask = np.abs(img - np.array(OURS_BGR)).max(axis=2) < 45
+        return np.where(mask.sum(axis=1) > 40)[0].tolist(), np.where(mask.sum(axis=0) > 30)[0].tolist()
+
+    def same_box(a: np.ndarray, b: np.ndarray) -> bool:
+        """İki ekran görüntüsünde kutu aynı yerde mi (±2 px; tuval ölçeklemesi/alt piksel kayması payı)."""
+        for edges_a, edges_b in zip(box_edges(a), box_edges(b)):
+            if not edges_a or not edges_b:
+                return False
+            if any(min(abs(x - y) for y in edges_b) > 2 for x in edges_a):
+                return False
+            if any(min(abs(x - y) for y in edges_a) > 2 for x in edges_b):
+                return False
+        return True
+
+    context, page = open_app(browser, server_url, 1280, 720)
+    page.locator('[data-testid="stSidebar"] label').filter(has_text="bölge").first.click()
+    wait_idle(page, 3)
+    canvas = page.frame_locator("iframe").first.locator("canvas").last
+    canvas.wait_for(timeout=30_000)
+    position = page.locator('[data-testid="stExpander"] dd[data-key="Konum"]').first
+    start = position.inner_text()
+    box = canvas.bounding_box()
+    cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    page.mouse.move(cx, cy)
+    page.mouse.down()
+    page.mouse.move(cx - box["width"] * 0.25, cy - box["height"] * 0.2, steps=12)
+    page.mouse.up()
+    wait_idle(page, 2.5)
+    selected = position.inner_text()
+    assert selected != start, "sürükleme template'i değiştirmedi"
+    after_drag = canvas_pixels(canvas)
+    assert box_edges(after_drag)[1], "seçim kutusu tuvalde bulunamadı"
+
+    toggle_presentation(page)  # açık
+    canvas.wait_for(timeout=30_000)
+    assert position.inner_text() == selected
+    assert same_box(after_drag, canvas_pixels(canvas)), "kutu sunum modunda başa döndü"
+    toggle_presentation(page)  # kapalı
+    canvas.wait_for(timeout=30_000)
+    assert position.inner_text() == selected
+    assert same_box(after_drag, canvas_pixels(canvas)), "kutu sunum modu kapanınca başa döndü"
+    context.close()

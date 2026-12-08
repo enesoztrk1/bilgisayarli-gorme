@@ -352,6 +352,56 @@ def test_no_emoji_or_check_marks_in_interface(app: AppTest) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Manuel testte bulunan sorunların regresyon testleri
+# ---------------------------------------------------------------------------
+
+
+def main_layout(at: AppTest) -> list[str]:
+    """Ana alanın üst düzey öğe tipleri (sekmeler dahil). Sekmelerin yeri değişmemeli."""
+    return [getattr(node, "type", type(node).__name__) for node in at.main.children.values()]
+
+
+def test_layout_above_tabs_is_constant_for_every_template_source() -> None:
+    """Sorun 4: template kaynağı değişince sekmeler sayfada aynı sırada kalmalı.
+
+    Streamlit sekme bileşenini sayfadaki sırasıyla tanır; üstüne bir panel eklenirse bileşen
+    yeniden kurulur ve kullanıcı ilk sekmeye atılır.
+    """
+    at = new_app()
+    reference = main_layout(at)
+    assert reference[-1] == "tab_container"
+    for source in ("Görüntüden bölge seç", "Template dosyası yükle", "Hazır template"):
+        sidebar_radio(at, "Template kaynağı").set_value(source)
+        at.run()
+        assert_clean(at)
+        assert main_layout(at) == reference, source
+    # Hata durumunda da (bozuk dosya) sekmelerin yeri aynı kalır
+    upload_image(at, b"bozuk", "bozuk.png")
+    assert any("okunamadı" in e for e in error_messages(at))
+    assert main_layout(at) == reference
+
+
+def test_algorithm_formulas_are_split_into_lines(app: AppTest) -> None:
+    """Sorun 2: ΣT'I' ve ΣI'² açılımları ayrı satırlarda (tek satırda sağdan taşıyordu)."""
+    formulas = [latex.value.strip("$\n") for latex in app.latex]
+    assert r"\sum I'^2=\sum I^2-\frac{(\sum I)^2}{n}" in formulas
+    assert r"\sum T'I'=\sum TI-\bar{T}\sum I" in formulas
+    assert not any(r"\qquad \sum I'^2" in f for f in formulas)
+
+
+def test_interface_texts_describe_opencv_dft_correctly(app: AppTest) -> None:
+    """Sorun 3: OpenCV CPU'da ΣT·I'yı her zaman DFT ile hesaplar; 'büyük template'lerde' ifadesi yanlıştı."""
+    app.button(key="run_methods").click()
+    app.run()
+    app.button(key="run_speed").click()
+    app.run()
+    text = " ".join(markdowns(app) + markdowns(app, sidebar=True))
+    assert "büyük template'lerde bunu DFT" not in text
+    assert "her zaman blok blok DFT" in text
+    assert "kendi yazdığımız FFT" in text
+
+
+# ---------------------------------------------------------------------------
 # Performans
 # ---------------------------------------------------------------------------
 

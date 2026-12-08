@@ -14,6 +14,7 @@ import pytest
 
 from ui import components as ui
 from ui.components import BarRow, Column, Html, Metric
+from ui.cropper import CROP_STROKE, crop_default_coords, initial_box
 from ui.theme import (
     BASE_FONT_PX,
     COLORS,
@@ -203,3 +204,23 @@ def test_turkish_uppercase_in_labels() -> None:
     assert ui.tr_upper("Girdi görüntüsü") == "GİRDİ GÖRÜNTÜSÜ"
     assert "BİLGİSAYARLI" in ui.page_header("Bilgisayarlı", "T", "s", [])
     assert "text-transform: uppercase" not in build_css()
+
+
+# ---------------------------------------------------------------------------
+# Bölge seçme kutusu (sorun 5)
+# ---------------------------------------------------------------------------
+
+
+def test_crop_starts_from_last_selected_box() -> None:
+    """Bileşen yeniden çizildiğinde (ör. sunum modu) kutu son seçilen yerde başlamalı."""
+    assert crop_default_coords(None, 640, 480) == (256, 384, 192, 288)
+    assert initial_box(640, 480) == (256, 192, 128, 96)
+    # Ön yüz kenar kalınlığını boyuta eklediği için gönderirken düşülür → kutu her turda büyümez
+    left, right, top, bottom = crop_default_coords((100, 50, 80, 60), 640, 480)
+    assert (left, top) == (100, 50)
+    assert (right - left + CROP_STROKE, bottom - top + CROP_STROKE) == (80, 60)
+
+
+def test_crop_box_is_clamped_to_image() -> None:
+    left, right, top, bottom = crop_default_coords((630, 470, 200, 200), 640, 480)
+    assert 0 <= left < right <= 640 and 0 <= top < bottom <= 480

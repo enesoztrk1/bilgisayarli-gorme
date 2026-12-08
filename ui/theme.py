@@ -88,6 +88,11 @@ body, .stApp { background: var(--tm-bg); color: var(--tm-text); font-family: var
 .block-container, [data-testid="stMainBlockContainer"] {
   max-width: __MAXW__px; padding: var(--tm-space-6) var(--tm-space-6) var(--tm-space-7);
 }
+@media (max-width: 1360px) {
+  .block-container, [data-testid="stMainBlockContainer"] {
+    padding-left: var(--tm-space-5); padding-right: var(--tm-space-5);
+  }
+}
 [data-testid="stVerticalBlock"] { gap: var(--tm-space-4); }
 /* Streamlit markdown kapsayıcısına -1rem alt boşluk veriyor; bileşenler kendi boşluğunu yönetir */
 [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
@@ -100,6 +105,10 @@ strong, b { font-weight: 600; }
 :focus-visible { outline: 2px solid var(--tm-text) !important; outline-offset: 2px !important; }
 hr { border-color: var(--tm-border) !important; }
 .katex { font-size: 1.08em; }
+/* Formüller sütun genişliğine göre küçülür (container query): dar sütunda ve sunum modunda kesilmez.
+   En uzun formül (R_SQDIFF) yaklaşık 21 em genişliğinde → 4.4cqi ile her zaman sığar. */
+[data-testid="stElementContainer"]:has(.katex-display) { container-type: inline-size; }
+.katex-display > .katex { font-size: min(1.08em, 4.4cqi); }
 
 /* ---------- Kenar çubuğu ---------- */
 [data-testid="stSidebar"] { background: var(--tm-sidebar); border-right: 1px solid var(--tm-border); }
@@ -264,23 +273,26 @@ hr { border-color: var(--tm-border) !important; }
 .tm-summary b { font-variant-numeric: tabular-nums; }
 
 .tm-table-wrap { overflow-x: auto; border: 1px solid var(--tm-border); border-radius: var(--tm-radius-panel);
-  background: var(--tm-surface); }
-.tm-table { width: 100%; border-collapse: collapse; font-size: var(--tm-fs-label);
-  font-variant-numeric: tabular-nums; }
-.tm-table th.tm-code { font-family: var(--tm-font-sans); }
-.tm-table th { background: var(--tm-subtle); color: var(--tm-text-2); font-weight: 500; font-size: var(--tm-fs-small);
-  text-align: left; padding: var(--tm-space-2) 10px; border-bottom: 1px solid var(--tm-border); white-space: nowrap; }
-.tm-table thead tr.tm-group th { background: var(--tm-surface); color: var(--tm-text-2);
-  font-size: var(--tm-fs-small);
-  font-weight: 600; border-bottom: 1px solid var(--tm-border); }
-.tm-table td { padding: 7px 10px; border-bottom: 1px solid var(--tm-border); white-space: nowrap;
+  background: var(--tm-surface); container-type: inline-size; }
+/* Tablo yazısı tablonun genişliğine göre ölçeklenir (container query): dar pencerede de kesilmeden sığar */
+.tm-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums;
+  font-size: clamp(11px, 1.5cqi, var(--tm-table-max, 14px)); }
+.tm-table th { background: var(--tm-subtle); color: var(--tm-text-2); font-weight: 500; font-size: 0.95em;
+  text-align: left; vertical-align: bottom; padding: 0.55em 0.6em; border-bottom: 1px solid var(--tm-border);
+  line-height: 1.25; }
+.tm-table thead tr.tm-group th { background: var(--tm-surface); color: var(--tm-text-2); font-weight: 600;
+  border-bottom: 1px solid var(--tm-border); white-space: nowrap; }
+.tm-table td { padding: 0.5em 0.6em; border-bottom: 1px solid var(--tm-border); white-space: nowrap;
   color: var(--tm-text); }
 .tm-table tbody tr:last-child td { border-bottom: 0; }
 .tm-table tbody tr:hover td { background: #fafaf8; }
-.tm-table .tm-num { text-align: right; font-family: var(--tm-font-mono); font-size: var(--tm-fs-small); }
-.tm-table .tm-code { font-family: var(--tm-font-mono); font-size: var(--tm-fs-small); }
+.tm-table .tm-num { text-align: right; font-family: var(--tm-font-mono); }
+.tm-table .tm-code { font-family: var(--tm-font-mono); }
 .tm-table th.tm-num { text-align: right; font-family: var(--tm-font-sans); }
+.tm-table th.tm-code { font-family: var(--tm-font-sans); }
 .tm-table .tm-sep { border-left: 1px solid var(--tm-border); }
+.tm-table .tm-chip { font-size: 1em; padding: 1px 0.45em; gap: 0.3em; }
+.tm-table .tm-chip svg { width: 1em; height: 1em; }
 .tm-table .tm-muted { color: var(--tm-text-3); }
 
 .tm-bars td.tm-bar-cell { width: 55%; }
@@ -305,6 +317,7 @@ _PRESENTATION_CSS = """
 /* ---------- Sunum modu: bir kademe büyük yazı ve görsel, daha az yardımcı metin ---------- */
 .tm-help, .tm-optional, [data-testid="stTooltipIcon"] { display: none !important; }
 .tm-subtitle { display: none; }
+.tm-table { --tm-table-max: 16px; }
 """
 
 

@@ -67,4 +67,4 @@ Her slayt için önerilen başlık, kısa metin ve bu klasördeki görsel. Sayı
 ### 12. Sonuç
 - OpenCV'nin yöntemini (DFT + integral görüntü + normalizasyon kuralları) sıfırdan yazdık
 - Sonuçlar OpenCV ile aynı konumu buluyor, farklar yalnızca float32 yuvarlama seviyesinde
-- Canlı demo, testler (<!-- AUTO:test_sayisi -->465 test: 465 geçti<!-- /AUTO -->) ve otomatik raporlar
+- Canlı demo, testler (<!-- AUTO:test_sayisi -->479 test: 479 geçti<!-- /AUTO -->) ve otomatik raporlar

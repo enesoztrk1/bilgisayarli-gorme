@@ -178,7 +178,7 @@ Tüm tablolar ve ham veriler: `results/comparison/` (CSV + `ozet.json`). Slayt i
 
 ## Testler
 
-`test_all.bat` (son çalıştırma: <!-- AUTO:test_sayisi -->465 test: 465 geçti<!-- /AUTO -->):
+`test_all.bat` (son çalıştırma: <!-- AUTO:test_sayisi -->479 test: 479 geçti<!-- /AUTO -->):
 - **Birim:** 6 yöntem × gri/renkli × 3 sürüm × farklı boyutlar, OpenCV ile tolerans ve konum eşitliği. Kenar durumları: 1×1 template, template = görüntü, düz görüntü, template > görüntü, boş dizi, alpha kanallı PNG, 16-bit PNG, gri template + renkli görüntü, bozuk dosya. Kendi FFT'mizin `np.fft` ile karşılaştırılması (`np.fft` yalnızca test dosyasında, doğruluğu kanıtlamak için kullanılıyor).
 - **Kütüphane sınırı:** AST taraması.
 - **İnternetsiz çalışma:** kod ve ayarlarda dış adres yok. Tarayıcı testinde localhost dışına tek bir istek bile gitmiyor.

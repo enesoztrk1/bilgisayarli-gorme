@@ -57,6 +57,7 @@ from src.visualize import (
 )
 from ui import components as ui
 from ui.components import BarRow, Column, Html, Metric
+from ui.cropper import CROP_STROKE, box_from_component_value, crop_default_coords
 from ui.theme import COLORS, build_css, colormap_stops
 
 try:  # Fare ile bölge seçimi; paket yoksa kaydırıcılara düşülür.
@@ -230,7 +231,11 @@ def select_template_region(image: np.ndarray, color_image: np.ndarray, key: str)
         left_col, right_col = st.columns([3, 1], gap="large")
         with left_col:
             rgb = cv2.cvtColor(color_image, cv2.COLOR_BGR2RGB)
-            default = (w // 2 - w // 10, w // 2 + w // 10, h // 2 - h // 10, h // 2 + h // 10)
+            # Bileşen her yeniden çalıştırmada kutuyu buradaki koordinatlara çeker; bu yüzden son seçilen
+            # kutu gönderilir (önce bileşenin bu turdaki değeri, yoksa önceki turda saklanan kutu).
+            box_key = f"crop_box_{key}"
+            last_box = box_from_component_value(st.session_state.get(f"crop_{key}"), w, h)
+            default = crop_default_coords(last_box or st.session_state.get(box_key), w, h)
             box = st_cropper(
                 Image.fromarray(rgb),
                 realtime_update=True,
@@ -238,7 +243,7 @@ def select_template_region(image: np.ndarray, color_image: np.ndarray, key: str)
                 return_type="box",
                 default_coords=default,
                 key=f"crop_{key}",
-                stroke_width=2,
+                stroke_width=CROP_STROKE,
             )
         if not box:  # bileşen henüz değer döndürmediyse varsayılan kutu
             box = {
@@ -251,6 +256,7 @@ def select_template_region(image: np.ndarray, color_image: np.ndarray, key: str)
         bh = min(h, max(3, int(box["height"])))
         x = max(0, min(int(box["left"]), w - bw))
         y = max(0, min(int(box["top"]), h - bh))
+        st.session_state[box_key] = (x, y, bw, bh)
     else:
         left_col, right_col = st.columns([3, 1], gap="large")
         with right_col:
@@ -279,8 +285,12 @@ def resize_like_image(tpl: np.ndarray, scale: float) -> np.ndarray:
     return cv2.resize(tpl, size, interpolation=cv2.INTER_AREA)
 
 
-def build_context() -> Context | None:
-    """Kenar çubuğundaki seçimlerden çalışma bağlamını oluşturur."""
+def build_context(region_slot: Any) -> Context | None:
+    """Kenar çubuğundaki seçimlerden çalışma bağlamını oluşturur.
+
+    `region_slot`: sekmelerin üstünde her zaman var olan kap. Bölge seçme paneli buraya çizilir;
+    böylece sekmelerin sayfadaki yeri değişmez ve kullanıcı hangi sekmedeyse orada kalır.
+    """
     with st.sidebar:
         ui.show(ui.sidebar_section("Girdi görüntüsü", first=True))
         samples = list_sample_images(SAMPLES_DIR)
@@ -335,7 +345,7 @@ def build_context() -> Context | None:
                 return None
         template = convert_mode(resize_like_image(decode_upload(tpl_upload.getvalue()), scale), mode)
     else:
-        with st.expander("Template bölgesi", expanded=True):
+        with region_slot, st.expander("Template bölgesi", expanded=True):
             template, template_origin = select_template_region(image, color_image, f"{name}_{max_side}")
 
     with st.sidebar:
@@ -392,8 +402,8 @@ def render_live_tab(ctx: Context) -> None:
         horizontal=True,
         key="live_variant",
         format_func=lambda v: our_matcher.VARIANT_LABELS[v],
-        help="Doğrudan toplam: ΣT·I vektörize toplam. Kendi FFT'miz: OpenCV'nin yöntemi "
-        "(korelasyon teoremi). Naif: formül iç içe döngülerle.",
+        help="Doğrudan toplam: ΣT·I vektörize toplam. Kendi FFT'miz: ΣT·I, OpenCV'nin de kullandığı korelasyon "
+        "teoremiyle, kendi yazdığımız FFT üzerinden. Naif: formül iç içe döngülerle.",
     )
 
     image, template = ctx.image, ctx.template
@@ -722,8 +732,9 @@ def render_speed_section(ctx: Context) -> None:
     ui.show(
         ui.help_text(
             "Doğrudan toplamın süresi template boyutuyla büyür (O(N·n)); FFT'nin süresi neredeyse yalnızca görüntü "
-            "boyutuna bağlıdır (O(N log N)). Bu yüzden büyük template'lerde FFT öne geçer; OpenCV de korelasyonu "
-            "CPU'da DFT ile hesaplar. Naif sürüm, demoyu dondurmaması için tahmini süresi "
+            "boyutuna bağlıdır (O(N log N)). Bu yüzden büyük template'lerde FFT öne geçer. OpenCV ise ΣT·I'yı "
+            "CPU'da template boyutundan bağımsız olarak her zaman blok blok DFT ile hesaplar. Naif sürüm, "
+            "demoyu dondurmaması için tahmini süresi "
             f"{NAIVE_BUDGET_S:.0f} s'yi aşınca çalıştırılmaz."
         )
     )
@@ -878,9 +889,10 @@ def render_algorithm_tab() -> None:
         st.latex(r"T'=T-\bar{T}, \qquad I'=I-\bar{I}_{pencere}")
         st.latex(r"R_{CCOEFF}=\sum T'\cdot I'")
         st.latex(r"R_{CCOEFF\_NORMED}=\frac{\sum T'\cdot I'}{\sqrt{\sum T'^2\cdot\sum I'^2}}")
-        formula_group("Optimize sürümdeki açılımlar", "aynı sonuç, daha az işlem")
+        formula_group("Hızlı sürümlerdeki açılımlar", "doğrudan toplam ve FFT; aynı sonuç, daha az işlem")
         st.latex(r"\sum (T-I)^2=\sum I^2-2\sum TI+\sum T^2")
-        st.latex(r"\sum T'I'=\sum TI-\bar{T}\sum I \qquad \sum I'^2=\sum I^2-\frac{(\sum I)^2}{n}")
+        st.latex(r"\sum T'I'=\sum TI-\bar{T}\sum I")
+        st.latex(r"\sum I'^2=\sum I^2-\frac{(\sum I)^2}{n}")
 
     ui.show(ui.section_header("Kayan pencere", "Kaydırıcıyla pencereyi adım adım ilerletin", rule=True))
     demo_image = np.array([[(3 * r + 5 * c + (r * c) % 7) % 10 for c in range(9)] for r in range(7)], dtype=np.float64)
@@ -939,8 +951,9 @@ def render_algorithm_tab() -> None:
         ui.show(
             ui.help_text(
                 "Pencere ne kadar büyük olursa olsun maliyet sabittir. Böylece ΣI ve ΣI² terimleri tüm pencereler "
-                "için tek geçişte hesaplanır. ΣT·I ise vektörize doğrudan toplamla hesaplanır (OpenCV büyük "
-                "template'lerde bunu DFT ile yapar; sonuç matematiksel olarak aynıdır)."
+                "için tek geçişte hesaplanır. ΣT·I'yı OpenCV CPU'da her zaman blok blok DFT ile hesaplar; biz "
+                "ΣT·I'yı hem doğrudan toplamla hem de kendi yazdığımız FFT ile hesaplıyoruz. Sonuç matematiksel "
+                "olarak aynıdır."
             )
         )
 
@@ -963,10 +976,15 @@ def main() -> None:
         )
     )
 
+    # Sekmelerin üstündeki düzen her durumda aynı kalmalı: Streamlit sekmeleri sayfadaki sıralarıyla
+    # tanır; üstlerine öğe eklenip çıkarsa sekme bileşeni yeniden kurulur ve ilk sekmeye dönülür.
+    # Bölge seçme paneli ve hata mesajları bu sabit kabın içine çizilir.
+    region_slot = st.container()
     try:
-        ctx = build_context()
+        ctx = build_context(region_slot)
     except Exception as exc:
-        show_error(exc)
+        with region_slot:
+            show_error(exc)
         ctx = None
 
     with st.sidebar:
