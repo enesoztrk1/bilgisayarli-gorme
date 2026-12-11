@@ -10,3 +10,6 @@ wheels/
 
 # Test çalıştırma çıktısı (test_all.bat her seferinde yeniden üretir)
 results/pytest.xml
+
+# Claude Code yerel/geçici dosyaları
+.claude/
