@@ -77,7 +77,10 @@ def css_variables() -> str:
 
 _BASE_CSS = """
 /* ---------- Streamlit kromunu gizle: araç çubuğu, menü, Deploy, durum göstergesi, alt bilgi ---------- */
-[data-testid="stToolbar"], [data-testid="stMainMenu"], [data-testid="stAppDeployButton"],
+/* Kenar çubuğunu açma oku (stExpandSidebarButton) araç çubuğunun içinde çizilir: araç çubuğu yalnızca
+   o ok yokken (kenar çubuğu açıkken) gizlenir; menü, Deploy ve durum göstergesi kendi kurallarıyla gizli. */
+[data-testid="stToolbar"]:not(:has([data-testid="stExpandSidebarButton"])),
+[data-testid="stMainMenu"], [data-testid="stAppDeployButton"],
 [data-testid="stDecoration"], [data-testid="stStatusWidget"], footer { display: none !important; }
 [data-testid="stHeader"] { background: transparent; height: 0; min-height: 0; }
 [data-testid="stExpandSidebarButton"] { position: fixed; top: var(--tm-space-3); left: var(--tm-space-3); }
